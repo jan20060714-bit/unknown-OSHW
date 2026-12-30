@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CPU 排程｜Operating System Lab</title>
+<style>
+:root {
+  --bg: #f2f5f1; --panel: #fff; --ink: #18231e; --muted: #55635b; --line: #cfd8d0;
+  --accent: #0b5d4b; --soft: #e1ece5; --now: #f2b632; --bad: #b3261e; --bad-soft: #fbe6e3;
+  --mono: Consolas, "SF Mono", Menlo, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 16px/1.6 "Segoe UI", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; }
+main, .top { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+main { padding-bottom: 64px; }
+.top { padding-top: 18px; display: flex; flex-wrap: wrap; gap: 4px 20px; }
+a { color: var(--accent); }
+h1 { font-size: clamp(1.8rem, 4vw, 2.5rem); line-height: 1.2; margin: 24px 0 6px; }
+h2 { font-size: 1.15rem; margin: 0 0 12px; }
+.lead { color: var(--muted); margin: 0 0 24px; max-width: 44em; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 20px; margin-bottom: 18px; min-width: 0; }
+.cols { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 18px; align-items: start; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.row + .row, .row + .field, .field + .row, .field + .field { margin-top: 12px; }
+.scroll { overflow-x: auto; }
+.hint { color: var(--muted); font-size: .9rem; margin: 10px 0 0; }
+.error { color: var(--bad); font-weight: 600; margin: 10px 0 0; }
+.error:empty { display: none; }
+
+button, .btn { font: inherit; font-size: .95rem; min-height: 40px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--panel); color: var(--ink); cursor: pointer; white-space: nowrap; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .45; cursor: not-allowed; }
+button.primary, .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: #fff; }
+:focus-visible { outline: 3px solid var(--now); outline-offset: 2px; }
+input, select { font: inherit; min-height: 40px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); }
+input[type=number] { width: 76px; font-family: var(--mono); }
+input[type=range] { padding: 0; accent-color: var(--accent); }
+.field label { display: block; font-weight: 600; margin-bottom: 4px; }
+
+table { border-collapse: collapse; }
+table.data { width: 100%; font-variant-numeric: tabular-nums; }
+.data th, .data td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+.data th { color: var(--muted); font-size: .88rem; font-weight: 600; }
+.data .on { background: var(--soft); font-weight: 700; }
+.data .fail { background: var(--bad-soft); color: var(--bad); }
+
+/* 播放控制列 */
+.player { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.player input[type=range].seek { flex: 1 1 160px; min-width: 120px; }
+.player .pos { font-family: var(--mono); min-width: 5.5em; }
+.say { background: var(--soft); border-radius: 6px; padding: 10px 14px; margin: 14px 0; min-height: 3.1em; }
+.say.bad { background: var(--bad-soft); color: var(--bad); }
+.nums { display: flex; flex-wrap: wrap; gap: 8px 32px; margin: 0 0 14px; }
+.nums div { display: flex; flex-direction: column-reverse; }
+.nums dt { color: var(--muted); font-size: .88rem; }
+.nums dd { margin: 0; font: 700 1.7rem/1.2 var(--mono); }
+
+/* 首頁 */
+.labs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.lab { display: flex; flex-direction: column; margin: 0; }
+.lab h2 { font-size: 1.35rem; margin: 14px 0 0; }
+.lab .zh { color: var(--muted); margin: 0 0 8px; }
+.lab p { margin: 0 0 16px; }
+.lab .btn { margin-top: auto; text-align: center; text-decoration: none; display: block; }
+.lab svg { width: 100%; height: auto; display: block; background: var(--bg); border-radius: 6px; }
+
+/* 任務 1 */
+.procs input { width: 72px; }
+.procs td, .procs th { padding: 4px 6px; }
+.procs button { min-width: 40px; padding: 6px; }
+.chip { display: inline-block; min-width: 44px; text-align: center; color: #fff; border-radius: 5px; padding: 3px 9px; font: 600 .95rem var(--mono); }
+.stage { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 14px; }
+.box { border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px; min-height: 92px; }
+.box h3 { margin: 0 0 8px; font-size: .9rem; color: var(--muted); }
+.queue { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.gantt { position: relative; height: 84px; margin: 8px 12px 0; }
+.gantt .seg { position: absolute; top: 14px; height: 40px; color: #fff; font: 600 .9rem/40px var(--mono); text-align: center; overflow: hidden; border-right: 2px solid #fff; }
+.gantt .seg.idle { background: repeating-linear-gradient(45deg, #dfe6e0 0 6px, #f2f5f1 6px 12px); color: var(--muted); }
+.gantt .later { opacity: .22; }
+.gantt .mark { position: absolute; top: 58px; transform: translateX(-50%); font: .8rem var(--mono); color: var(--muted); }
+.gantt .now { position: absolute; top: 4px; height: 56px; width: 4px; margin-left: -2px; background: var(--now); border-radius: 2px; transition: left .2s; }
+.bar { display: inline-block; height: 12px; background: var(--accent); border-radius: 2px; vertical-align: middle; }
+
+/* 任務 2 */
+.counter { display: flex; flex-wrap: wrap; gap: 14px 40px; align-items: center; }
+.counter .value { font: 700 3.4rem/1 var(--mono); }
+.threads { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-top: 16px; }
+.thread { border: 2px solid var(--line); border-radius: 8px; padding: 14px; }
+.thread.owner { border-color: var(--now); background: #fffaeb; }
+.thread.blocked { border-style: dashed; background: var(--bg); }
+.thread h3 { margin: 0; display: flex; justify-content: space-between; font-size: 1.05rem; }
+.thread h3 span { font-size: .85rem; font-weight: 400; color: var(--muted); }
+.thread ol { list-style: none; margin: 10px 0; padding: 0; font: .95rem var(--mono); }
+.thread li { padding: 3px 8px; border-left: 4px solid transparent; }
+.thread li.done { color: var(--muted); text-decoration: line-through; }
+.thread li.next { border-color: var(--accent); background: var(--soft); font-weight: 700; }
+.thread .reg { font-family: var(--mono); margin: 0 0 10px; }
+.thread button { width: 100%; }
+.log { max-height: 280px; overflow-y: auto; margin: 0; padding-left: 2.4em; }
+.log .lost { color: var(--bad); font-weight: 600; }
+.log .wait { color: #7a5200; }
+
+/* 任務 3 */
+.grid td, .grid th { min-width: 58px; height: 40px; text-align: center; border: 1px solid var(--line); font-family: var(--mono); padding: 2px 6px; }
+.grid th:first-child { position: sticky; left: 0; background: var(--panel); white-space: nowrap; font: 600 .88rem "Segoe UI", "Microsoft JhengHei", sans-serif; z-index: 1; }
+.grid .cur { background: #fff3cf; }
+.grid .put { background: var(--accent); color: #fff; font-weight: 700; }
+.grid .got { box-shadow: inset 0 0 0 3px var(--accent); font-weight: 700; }
+.grid .miss { color: var(--bad); font-weight: 700; }
+.grid sup { font-size: .65rem; margin-left: 2px; }
+
+@media (max-width: 860px) {
+  .cols, .labs { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 520px) {
+  .stage { grid-template-columns: minmax(0, 1fr); }
+  .panel { padding: 14px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+[hidden] { display: none !important; }
+h1 .sub { font-size: .6em; font-weight: 400; color: var(--muted); white-space: nowrap; }
+.scroll + .row { margin-top: 12px; }
+</style>
+</head>
+<body>
+<header class="top"><a href="../index.html">← 返回首頁</a></header>
+<main>
+  <h1>CPU Scheduling <span class="sub">CPU 排程</span></h1>
+  <p class="lead">設定每個程序何時到達、需要多少 CPU 時間，再看不同演算法怎麼安排它們。</p>
+  <div class="cols">
+    <section class="panel">
+      <h2>程序參數</h2>
+      <div class="scroll"><table class="procs">
+        <thead><tr><th>程序</th><th>Arrival</th><th>Burst</th><th></th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table></div>
+      <div class="row"><button type="button" id="add">新增程序</button><button type="button" id="random">隨機產生</button></div>
+      <div class="field"><label for="preset">範例</label>
+        <select id="preset"><option value="0">一般情況（不同時間到達）</option><option value="1">護送效應（長工作排第一）</option><option value="2">CPU 閒置</option></select>
+      </div>
+      <p class="error" id="error" role="alert"></p>
+    </section>
+    <div>
+      <section class="panel">
+        <div class="row" id="algos">
+          <button type="button" data-algo="FCFS">FCFS</button>
+          <button type="button" data-algo="SJF">SJF（非搶先）</button>
+          <button type="button" data-algo="RR">RR</button>
+          <label id="qbox">Time Quantum <input type="number" id="quantum" min="1" max="20" value="2"></label>
+        </div>
+        <p class="say" id="say" aria-live="polite"></p>
+        <div class="stage">
+          <div class="box"><h3>CPU</h3><div id="cpu"></div></div>
+          <div class="box"><h3>Ready Queue（左邊是隊首）</h3><div class="queue" id="queue"></div></div>
+        </div>
+        <div class="scroll" id="gscroll"><div class="gantt" id="gantt" role="img" aria-label="Gantt Chart"></div></div>
+        <div id="player"></div>
+      </section>
+      <section class="panel">
+        <h2>計算結果</h2>
+        <dl class="nums"><div><dt>平均 Waiting Time</dt><dd id="aw"></dd></div><div><dt>平均 Turnaround Time</dt><dd id="at"></dd></div></dl>
+        <div class="scroll"><table class="data"><thead><tr><th>程序</th><th>Arrival</th><th>Burst</th><th>Completion</th><th>Turnaround</th><th>Waiting</th></tr></thead><tbody id="stats"></tbody></table></div>
+        <p class="hint">Turnaround = Completion − Arrival，Waiting = Turnaround − Burst</p>
+      </section>
+      <section class="panel">
+        <h2>同一組輸入，三種演算法比較</h2>
+        <div class="scroll"><table class="data"><thead><tr><th>演算法</th><th>平均 Waiting</th><th>平均 Turnaround</th><th></th></tr></thead><tbody id="compare"></tbody></table></div>
+      </section>
+    </div>
+  </div>
+</main>
+<script>
+// 三個任務共用的小工具
+const $ = selector => document.querySelector(selector);
+
+// 讀取整數輸入；不合法時丟出可以直接顯示的訊息
+function readInt(input, name, min, max) {
+  const n = Number(input.value);
+  if (input.value.trim() === '' || !Number.isInteger(n) || n < min || n > max) {
+    throw new Error(`${name} 必須是 ${min} 到 ${max} 的整數。`);
+  }
+  return n;
+}
+
+// 播放控制列：位置從 min 到 max，每次改變時呼叫 onChange(位置)
+function createPlayer(root, unit, onChange) {
+  root.className = 'player';
+  root.innerHTML = `
+    <button type="button" data-do="first" aria-label="回到開頭">⏮</button>
+    <button type="button" data-do="back">上一步</button>
+    <button type="button" data-do="play" class="primary">播放</button>
+    <button type="button" data-do="next">下一步</button>
+    <button type="button" data-do="last" aria-label="跳到結尾">⏭</button>
+    <input type="range" class="seek" aria-label="播放位置">
+    <span class="pos"></span>
+    <select aria-label="播放速度">
+      <option value="1200">慢速</option><option value="600" selected>中速</option><option value="200">快速</option>
+    </select>`;
+  const seek = root.querySelector('.seek'), speed = root.querySelector('select');
+  const button = name => root.querySelector(`[data-do=${name}]`);
+  let min = 0, max = 0, pos = 0, timer = null;
+
+  function stop() { clearInterval(timer); timer = null; button('play').textContent = '播放'; }
+  function go(n) {
+    pos = Math.max(min, Math.min(max, n));
+    seek.value = pos;
+    root.querySelector('.pos').textContent = `${unit} ${pos}/${max}`;
+    button('first').disabled = button('back').disabled = pos === min;
+    button('last').disabled = button('next').disabled = pos === max;
+    if (pos === max) stop();
+    onChange(pos);
+  }
+  function play() {
+    if (pos === max) go(min);
+    button('play').textContent = '暫停';
+    timer = setInterval(() => go(pos + 1), Number(speed.value));
+  }
+  root.addEventListener('click', e => {
+    const action = e.target.dataset.do;
+    if (!action) return;
+    const wasPlaying = timer !== null;
+    stop();
+    if (action === 'play' && !wasPlaying) play();
+    if (action === 'first') go(min);
+    if (action === 'back') go(pos - 1);
+    if (action === 'next') go(pos + 1);
+    if (action === 'last') go(max);
+  });
+  seek.addEventListener('input', () => { stop(); go(Number(seek.value)); });
+  speed.addEventListener('change', () => { if (timer) { stop(); play(); } });
+  return {
+    // 換了新的模擬結果；預設停在結尾，直接看到完整結果
+    load(newMin, newMax) { stop(); min = newMin; max = newMax; seek.min = min; seek.max = max; go(max); }
+  };
+}
+
+// 一組互斥按鈕（例如演算法切換）
+function pressOnly(buttons, active) {
+  buttons.forEach(b => b.setAttribute('aria-pressed', String(b === active)));
+}
+</script>
+<script>
+// CPU 排程核心邏輯（不含畫面）。以 1 個時間單位為一步進行模擬。
+// procs: [{ id, arrival, burst }]，algo: 'FCFS' | 'SJF' | 'RR'
+function schedule(procs, algo, quantum) {
+  const list = procs.map((p, order) => ({ ...p, order, remaining: p.burst, completion: null }));
+  const ready = [];
+  const ticks = [];     // 每個時間單位的快照：誰在 CPU、誰在排隊
+  const segments = [];  // Gantt Chart 區段
+  let running = null, used = 0, done = 0, t = 0;
+
+  while (done < list.length) {
+    // 1. 新到達的程序先進 Ready Queue
+    list.filter(p => p.arrival === t)
+        .forEach(p => ready.push(p));
+
+    // 2. RR：時間配額用完者排到隊尾（排在同時到達的新程序之後）
+    let expired = null;
+    if (running && algo === 'RR' && used === quantum) {
+      expired = running;
+      ready.push(running);
+      running = null;
+    }
+
+    // 3. CPU 空閒時挑選下一個程序
+    let reason = '';
+    if (!running && ready.length) {
+      let index = 0;
+      if (algo === 'SJF') {
+        // Burst 最短優先；相同時比到達時間，再比輸入順序
+        ready.forEach((p, i) => {
+          const best = ready[index];
+          if (p.burst - best.burst < 0 ||
+              (p.burst === best.burst && (p.arrival - best.arrival || p.order - best.order) < 0)) index = i;
+        });
+      }
+      running = ready.splice(index, 1)[0];
+      used = 0;
+      reason = {
+        FCFS: `${running.id} 最早到達，取得 CPU 並執行到結束。`,
+        SJF: `${running.id} 是目前佇列中 Burst 最短的（${running.burst}），取得 CPU。`,
+        RR: `${running.id} 在佇列最前面，取得最多 ${quantum} 單位的 CPU 時間。`
+      }[algo];
+      if (expired) reason = `${expired.id} 的時間配額用完，回到隊尾。` + reason;
+    }
+
+    // 4. 記錄快照並執行 1 個時間單位
+    const id = running ? running.id : null;
+    ticks.push({
+      time: t, running: id, queue: ready.map(p => p.id),
+      remaining: Object.fromEntries(list.map(p => [p.id, p.remaining])),
+      reason: reason || (running ? `${id} 繼續執行。` : 'Ready Queue 是空的，CPU 閒置。')
+    });
+    const last = segments[segments.length - 1];
+    if (last && last.id === id) last.end = t + 1;
+    else segments.push({ id, start: t, end: t + 1 });
+    t++;
+
+    if (running) {
+      running.remaining--;
+      used++;
+      if (running.remaining === 0) {
+        running.completion = t;
+        running = null;
+        done++;
+      }
+    }
+  }
+
+  const stats = list.map(p => {
+    const turnaround = p.completion - p.arrival;
+    return { id: p.id, arrival: p.arrival, burst: p.burst, completion: p.completion,
+             turnaround, waiting: turnaround - p.burst };
+  });
+  const avg = key => stats.reduce((sum, s) => sum + s[key], 0) / stats.length;
+  return { ticks, segments, stats, avgWaiting: avg('waiting'), avgTurnaround: avg('turnaround'), total: t };
+}
+</script>
+<script>
+// CPU 排程畫面控制
+const COLORS = ['#b8400c', '#1d4ed8', '#15713a', '#7e22ce', '#be185d', '#0e6b85', '#80500a', '#475569'];
+const PRESETS = [
+  { q: 2, rows: [[0, 7], [2, 4], [4, 1], [5, 4]] },
+  { q: 4, rows: [[0, 24], [0, 3], [0, 3]] },
+  { q: 2, rows: [[2, 3], [3, 2], [9, 4]] }
+];
+const MAX = 8;
+let rows = [], algo = 'FCFS', result = null;
+
+const color = id => COLORS[Number(id.slice(1)) - 1];
+const chip = id => `<span class="chip" style="background:${color(id)}">${id}</span>`;
+const player = createPlayer($('#player'), '時間', draw);
+
+function buildRows() {
+  $('#rows').innerHTML = rows.map(([a, b], i) => `<tr>
+    <td>${chip(`P${i + 1}`)}</td>
+    <td><input type="number" min="0" max="50" value="${a}" aria-label="P${i + 1} Arrival Time"></td>
+    <td><input type="number" min="1" max="30" value="${b}" aria-label="P${i + 1} Burst Time"></td>
+    <td><button type="button" data-del="${i}" aria-label="刪除 P${i + 1}" ${rows.length === 1 ? 'disabled' : ''}>✕</button></td></tr>`).join('');
+  $('#add').disabled = rows.length >= MAX;
+}
+
+function update() {
+  let procs, quantum;
+  try {
+    procs = [...$('#rows').rows].map((tr, i) => {
+      const [a, b] = tr.querySelectorAll('input');
+      return { id: `P${i + 1}`, arrival: readInt(a, `P${i + 1} 的 Arrival Time`, 0, 50), burst: readInt(b, `P${i + 1} 的 Burst Time`, 1, 30) };
+    });
+    quantum = readInt($('#quantum'), 'Time Quantum', 1, 20);
+  } catch (e) { $('#error').textContent = `${e.message}修正後才會更新結果。`; return; }
+  $('#error').textContent = '';
+  rows = procs.map(p => [p.arrival, p.burst]);
+
+  const all = { FCFS: schedule(procs, 'FCFS'), SJF: schedule(procs, 'SJF'), RR: schedule(procs, 'RR', quantum) };
+  result = all[algo];
+  pressOnly(document.querySelectorAll('[data-algo]'), $(`[data-algo=${algo}]`));
+  $('#qbox').hidden = algo !== 'RR';
+  $('#aw').textContent = result.avgWaiting.toFixed(2);
+  $('#at').textContent = result.avgTurnaround.toFixed(2);
+  $('#stats').innerHTML = result.stats.map(s => `<tr><td>${chip(s.id)}</td><td>${s.arrival}</td><td>${s.burst}</td><td>${s.completion}</td><td>${s.turnaround}</td><td>${s.waiting}</td></tr>`).join('');
+  const worst = Math.max(...Object.values(all).map(r => r.avgWaiting), 1);
+  $('#compare').innerHTML = Object.entries(all).map(([name, r]) => `<tr class="${name === algo ? 'on' : ''}">
+    <td>${name}${name === 'RR' ? `（q=${quantum}）` : ''}</td><td>${r.avgWaiting.toFixed(2)}</td><td>${r.avgTurnaround.toFixed(2)}</td>
+    <td style="width:40%;min-width:120px"><span class="bar" style="width:${r.avgWaiting / worst * 100}%"></span></td></tr>`).join('');
+
+  $('#gantt').style.minWidth = `${result.total * 20}px`;
+  const pct = n => n / result.total * 100;
+  $('#gantt').innerHTML = result.segments.map(s =>
+    `<div class="seg ${s.id ? '' : 'idle'}" data-start="${s.start}" title="${s.id || '閒置'}：${s.start}–${s.end}"
+      style="left:${pct(s.start)}%;width:${pct(s.end - s.start)}%;${s.id ? `background:${color(s.id)}` : ''}">${s.id || (s.end - s.start > 1 ? '閒置' : '')}</div>
+     <span class="mark" style="left:${pct(s.start)}%">${s.start}</span>`).join('') +
+    `<span class="mark" style="left:100%">${result.total}</span><div class="now"></div>`;
+  player.load(0, result.total);
+}
+
+// 畫出時間 t 的狀態
+function draw(t) {
+  const now = $('.now');
+  now.style.left = `${t / result.total * 100}%`;
+  document.querySelectorAll('.seg').forEach(el => el.classList.toggle('later', Number(el.dataset.start) >= t && t < result.total && Number(el.dataset.start) !== t));
+  const tick = result.ticks[t];
+  if (!tick) {
+    $('#say').textContent = `時間 ${t}：所有程序執行完畢。按「播放」可以從頭看一次過程。`;
+    $('#cpu').textContent = '完成';
+    $('#queue').textContent = '空';
+    return;
+  }
+  $('#say').textContent = `時間 ${t}：${tick.reason}`;
+  $('#cpu').innerHTML = tick.running ? `${chip(tick.running)}<br>剩餘 ${tick.remaining[tick.running]} 單位` : '閒置';
+  $('#queue').innerHTML = tick.queue.map(id => `${chip(id)}<small>剩 ${tick.remaining[id]}</small>`).join(' ') || '空';
+  const box = $('#gscroll');
+  if (box.scrollWidth > box.clientWidth) box.scrollLeft = now.offsetLeft - box.clientWidth / 2;
+}
+
+function load(preset) { rows = preset.rows.map(r => [...r]); $('#quantum').value = preset.q; buildRows(); update(); }
+$('#rows').addEventListener('input', update);
+$('#rows').addEventListener('click', e => {
+  if (!e.target.dataset.del) return;
+  rows = currentRows(); rows.splice(Number(e.target.dataset.del), 1); buildRows(); update();
+});
+// 保留畫面上（可能還不合法）的輸入值
+function currentRows() { return [...$('#rows').rows].map(tr => [...tr.querySelectorAll('input')].map(i => i.value)); }
+$('#add').addEventListener('click', () => { rows = currentRows(); rows.push([0, 3]); buildRows(); update(); });
+$('#random').addEventListener('click', () => {
+  const r = n => Math.floor(Math.random() * n);
+  rows = Array.from({ length: 3 + r(4) }, () => [r(10), 1 + r(9)]); buildRows(); update();
+});
+$('#quantum').addEventListener('input', update);
+$('#preset').addEventListener('change', e => load(PRESETS[e.target.value]));
+$('#algos').addEventListener('click', e => { if (e.target.dataset.algo) { algo = e.target.dataset.algo; update(); } });
+load(PRESETS[0]);
+</script>
+</body>
+</html>
