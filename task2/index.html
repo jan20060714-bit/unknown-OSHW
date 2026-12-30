@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>程序同步｜Operating System Lab</title>
+<style>
+:root {
+  --bg: #f2f5f1; --panel: #fff; --ink: #18231e; --muted: #55635b; --line: #cfd8d0;
+  --accent: #0b5d4b; --soft: #e1ece5; --now: #f2b632; --bad: #b3261e; --bad-soft: #fbe6e3;
+  --mono: Consolas, "SF Mono", Menlo, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 16px/1.6 "Segoe UI", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; }
+main, .top { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+main { padding-bottom: 64px; }
+.top { padding-top: 18px; display: flex; flex-wrap: wrap; gap: 4px 20px; }
+a { color: var(--accent); }
+h1 { font-size: clamp(1.8rem, 4vw, 2.5rem); line-height: 1.2; margin: 24px 0 6px; }
+h2 { font-size: 1.15rem; margin: 0 0 12px; }
+.lead { color: var(--muted); margin: 0 0 24px; max-width: 44em; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 20px; margin-bottom: 18px; min-width: 0; }
+.cols { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 18px; align-items: start; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.row + .row, .row + .field, .field + .row, .field + .field { margin-top: 12px; }
+.scroll { overflow-x: auto; }
+.hint { color: var(--muted); font-size: .9rem; margin: 10px 0 0; }
+.error { color: var(--bad); font-weight: 600; margin: 10px 0 0; }
+.error:empty { display: none; }
+
+button, .btn { font: inherit; font-size: .95rem; min-height: 40px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--panel); color: var(--ink); cursor: pointer; white-space: nowrap; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .45; cursor: not-allowed; }
+button.primary, .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: #fff; }
+:focus-visible { outline: 3px solid var(--now); outline-offset: 2px; }
+input, select { font: inherit; min-height: 40px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); }
+input[type=number] { width: 76px; font-family: var(--mono); }
+input[type=range] { padding: 0; accent-color: var(--accent); }
+.field label { display: block; font-weight: 600; margin-bottom: 4px; }
+
+table { border-collapse: collapse; }
+table.data { width: 100%; font-variant-numeric: tabular-nums; }
+.data th, .data td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+.data th { color: var(--muted); font-size: .88rem; font-weight: 600; }
+.data .on { background: var(--soft); font-weight: 700; }
+.data .fail { background: var(--bad-soft); color: var(--bad); }
+
+/* 播放控制列 */
+.player { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.player input[type=range].seek { flex: 1 1 160px; min-width: 120px; }
+.player .pos { font-family: var(--mono); min-width: 5.5em; }
+.say { background: var(--soft); border-radius: 6px; padding: 10px 14px; margin: 14px 0; min-height: 3.1em; }
+.say.bad { background: var(--bad-soft); color: var(--bad); }
+.nums { display: flex; flex-wrap: wrap; gap: 8px 32px; margin: 0 0 14px; }
+.nums div { display: flex; flex-direction: column-reverse; }
+.nums dt { color: var(--muted); font-size: .88rem; }
+.nums dd { margin: 0; font: 700 1.7rem/1.2 var(--mono); }
+
+/* 首頁 */
+.labs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.lab { display: flex; flex-direction: column; margin: 0; }
+.lab h2 { font-size: 1.35rem; margin: 14px 0 0; }
+.lab .zh { color: var(--muted); margin: 0 0 8px; }
+.lab p { margin: 0 0 16px; }
+.lab .btn { margin-top: auto; text-align: center; text-decoration: none; display: block; }
+.lab svg { width: 100%; height: auto; display: block; background: var(--bg); border-radius: 6px; }
+
+/* 任務 1 */
+.procs input { width: 72px; }
+.procs td, .procs th { padding: 4px 6px; }
+.procs button { min-width: 40px; padding: 6px; }
+.chip { display: inline-block; min-width: 44px; text-align: center; color: #fff; border-radius: 5px; padding: 3px 9px; font: 600 .95rem var(--mono); }
+.stage { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 14px; }
+.box { border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px; min-height: 92px; }
+.box h3 { margin: 0 0 8px; font-size: .9rem; color: var(--muted); }
+.queue { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.gantt { position: relative; height: 84px; margin: 8px 12px 0; }
+.gantt .seg { position: absolute; top: 14px; height: 40px; color: #fff; font: 600 .9rem/40px var(--mono); text-align: center; overflow: hidden; border-right: 2px solid #fff; }
+.gantt .seg.idle { background: repeating-linear-gradient(45deg, #dfe6e0 0 6px, #f2f5f1 6px 12px); color: var(--muted); }
+.gantt .later { opacity: .22; }
+.gantt .mark { position: absolute; top: 58px; transform: translateX(-50%); font: .8rem var(--mono); color: var(--muted); }
+.gantt .now { position: absolute; top: 4px; height: 56px; width: 4px; margin-left: -2px; background: var(--now); border-radius: 2px; transition: left .2s; }
+.bar { display: inline-block; height: 12px; background: var(--accent); border-radius: 2px; vertical-align: middle; }
+
+/* 任務 2 */
+.counter { display: flex; flex-wrap: wrap; gap: 14px 40px; align-items: center; }
+.counter .value { font: 700 3.4rem/1 var(--mono); }
+.threads { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-top: 16px; }
+.thread { border: 2px solid var(--line); border-radius: 8px; padding: 14px; }
+.thread.owner { border-color: var(--now); background: #fffaeb; }
+.thread.blocked { border-style: dashed; background: var(--bg); }
+.thread h3 { margin: 0; display: flex; justify-content: space-between; font-size: 1.05rem; }
+.thread h3 span { font-size: .85rem; font-weight: 400; color: var(--muted); }
+.thread ol { list-style: none; margin: 10px 0; padding: 0; font: .95rem var(--mono); }
+.thread li { padding: 3px 8px; border-left: 4px solid transparent; }
+.thread li.done { color: var(--muted); text-decoration: line-through; }
+.thread li.next { border-color: var(--accent); background: var(--soft); font-weight: 700; }
+.thread .reg { font-family: var(--mono); margin: 0 0 10px; }
+.thread button { width: 100%; }
+.log { max-height: 280px; overflow-y: auto; margin: 0; padding-left: 2.4em; }
+.log .lost { color: var(--bad); font-weight: 600; }
+.log .wait { color: #7a5200; }
+
+/* 任務 3 */
+.grid td, .grid th { min-width: 58px; height: 40px; text-align: center; border: 1px solid var(--line); font-family: var(--mono); padding: 2px 6px; }
+.grid th:first-child { position: sticky; left: 0; background: var(--panel); white-space: nowrap; font: 600 .88rem "Segoe UI", "Microsoft JhengHei", sans-serif; z-index: 1; }
+.grid .cur { background: #fff3cf; }
+.grid .put { background: var(--accent); color: #fff; font-weight: 700; }
+.grid .got { box-shadow: inset 0 0 0 3px var(--accent); font-weight: 700; }
+.grid .miss { color: var(--bad); font-weight: 700; }
+.grid sup { font-size: .65rem; margin-left: 2px; }
+
+@media (max-width: 860px) {
+  .cols, .labs { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 520px) {
+  .stage { grid-template-columns: minmax(0, 1fr); }
+  .panel { padding: 14px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+[hidden] { display: none !important; }
+h1 .sub { font-size: .6em; font-weight: 400; color: var(--muted); white-space: nowrap; }
+.scroll + .row { margin-top: 12px; }
+</style>
+</head>
+<body>
+<header class="top"><a href="../index.html">← 返回首頁</a></header>
+<main>
+  <h1>Process Synchronization <span class="sub">程序同步</span></h1>
+  <p class="lead">每個 Thread 都執行一次 counter++，但這一行其實是 LOAD、ADD、STORE 三個指令。由你決定誰先走，看看結果會不會出錯。</p>
+  <section class="panel">
+    <div class="row">
+      <button type="button" data-mode="none">無鎖</button>
+      <button type="button" data-mode="mutex">Mutex</button>
+      <label>Thread 數 <select id="count"><option>2</option><option>3</option><option>4</option></select></label>
+      <label>counter 初值 <input type="number" id="initial" min="0" max="99" value="0"></label>
+      <button type="button" id="undo">復原一步</button>
+      <button type="button" id="reset">重新開始</button>
+    </div>
+    <div class="row">
+      <strong>自動執行</strong>
+      <button type="button" data-plan="interleave">輪流各走一步</button>
+      <button type="button" data-plan="serial">一個做完再換下一個</button>
+      <button type="button" data-plan="random">隨機交錯</button>
+    </div>
+    <p class="hint">先用無鎖模式跑「輪流各走一步」，再切到 Mutex 跑同一個順序，比較兩次結果。</p>
+    <p class="error" id="error" role="alert"></p>
+    <p class="say" id="say" aria-live="polite"></p>
+    <div class="counter">
+      <dl class="nums" style="margin:0"><div><dt>共享變數 counter</dt><dd class="value" id="counter"></dd></div><div><dt>正確結果</dt><dd id="expected"></dd></div></dl>
+      <div id="lockbox"><strong>Mutex</strong>：<span id="owner"></span><br><strong>等待佇列</strong>：<span id="waiting"></span></div>
+    </div>
+    <div class="threads" id="threads"></div>
+  </section>
+  <div class="cols" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr))">
+    <section class="panel"><h2>執行紀錄</h2><ol class="log" id="log"></ol></section>
+    <section class="panel"><h2>實驗結果比較</h2>
+      <div class="scroll"><table class="data"><thead><tr><th>模式</th><th>順序</th><th>結果</th><th>正確值</th><th>Lost Update</th></tr></thead><tbody id="results"></tbody></table></div>
+      <p class="hint" id="noresults">所有 Thread 執行完後，結果會列在這裡。</p>
+    </section>
+  </div>
+</main>
+<script>
+// 三個任務共用的小工具
+const $ = selector => document.querySelector(selector);
+
+// 讀取整數輸入；不合法時丟出可以直接顯示的訊息
+function readInt(input, name, min, max) {
+  const n = Number(input.value);
+  if (input.value.trim() === '' || !Number.isInteger(n) || n < min || n > max) {
+    throw new Error(`${name} 必須是 ${min} 到 ${max} 的整數。`);
+  }
+  return n;
+}
+
+// 播放控制列：位置從 min 到 max，每次改變時呼叫 onChange(位置)
+function createPlayer(root, unit, onChange) {
+  root.className = 'player';
+  root.innerHTML = `
+    <button type="button" data-do="first" aria-label="回到開頭">⏮</button>
+    <button type="button" data-do="back">上一步</button>
+    <button type="button" data-do="play" class="primary">播放</button>
+    <button type="button" data-do="next">下一步</button>
+    <button type="button" data-do="last" aria-label="跳到結尾">⏭</button>
+    <input type="range" class="seek" aria-label="播放位置">
+    <span class="pos"></span>
+    <select aria-label="播放速度">
+      <option value="1200">慢速</option><option value="600" selected>中速</option><option value="200">快速</option>
+    </select>`;
+  const seek = root.querySelector('.seek'), speed = root.querySelector('select');
+  const button = name => root.querySelector(`[data-do=${name}]`);
+  let min = 0, max = 0, pos = 0, timer = null;
+
+  function stop() { clearInterval(timer); timer = null; button('play').textContent = '播放'; }
+  function go(n) {
+    pos = Math.max(min, Math.min(max, n));
+    seek.value = pos;
+    root.querySelector('.pos').textContent = `${unit} ${pos}/${max}`;
+    button('first').disabled = button('back').disabled = pos === min;
+    button('last').disabled = button('next').disabled = pos === max;
+    if (pos === max) stop();
+    onChange(pos);
+  }
+  function play() {
+    if (pos === max) go(min);
+    button('play').textContent = '暫停';
+    timer = setInterval(() => go(pos + 1), Number(speed.value));
+  }
+  root.addEventListener('click', e => {
+    const action = e.target.dataset.do;
+    if (!action) return;
+    const wasPlaying = timer !== null;
+    stop();
+    if (action === 'play' && !wasPlaying) play();
+    if (action === 'first') go(min);
+    if (action === 'back') go(pos - 1);
+    if (action === 'next') go(pos + 1);
+    if (action === 'last') go(max);
+  });
+  seek.addEventListener('input', () => { stop(); go(Number(seek.value)); });
+  speed.addEventListener('change', () => { if (timer) { stop(); play(); } });
+  return {
+    // 換了新的模擬結果；預設停在結尾，直接看到完整結果
+    load(newMin, newMax) { stop(); min = newMin; max = newMax; seek.min = min; seek.max = max; go(max); }
+  };
+}
+
+// 一組互斥按鈕（例如演算法切換）
+function pressOnly(buttons, active) {
+  buttons.forEach(b => b.setAttribute('aria-pressed', String(b === active)));
+}
+</script>
+<script>
+// 程序同步核心邏輯（不含畫面）。每個 Thread 都要執行一次 counter++。
+const PROGRAMS = {
+  none: ['LOAD', 'ADD', 'STORE'],
+  mutex: ['LOCK', 'LOAD', 'ADD', 'STORE', 'UNLOCK']
+};
+
+function createState(mode, threadCount, initial) {
+  return {
+    mode, initial, counter: initial, version: 0, // version：counter 被寫入的次數
+    owner: null, waiting: [], lost: 0, log: [],
+    threads: Array.from({ length: threadCount }, (_, i) => ({
+      name: `T${i + 1}`, pc: 0, reg: null, seen: null, blocked: false
+    }))
+  };
+}
+const nextOp = (s, i) => PROGRAMS[s.mode][s.threads[i].pc] || null;
+const canStep = (s, i) => !s.threads[i].blocked && nextOp(s, i) !== null;
+const isFinished = s => s.threads.every((_, i) => nextOp(s, i) === null);
+
+// 讓第 i 個 Thread 執行一個指令，回傳新的狀態（不修改舊狀態，因此可以復原）
+function step(state, i) {
+  if (!canStep(state, i)) return state;
+  const s = JSON.parse(JSON.stringify(state));
+  const t = s.threads[i];
+  const op = nextOp(s, i);
+  let text = '', kind = '';
+
+  if (op === 'LOCK') {
+    if (s.owner === null) {
+      s.owner = i; t.pc++;
+      text = '取得 Mutex，進入臨界區間。';
+    } else {
+      t.blocked = true; s.waiting.push(i); kind = 'wait';
+      text = `Mutex 由 ${s.threads[s.owner].name} 持有，進入等待佇列。`;
+    }
+  } else if (op === 'LOAD') {
+    t.reg = s.counter; t.seen = s.version; t.pc++;
+    text = `讀取 counter，暫存值 = ${t.reg}。`;
+  } else if (op === 'ADD') {
+    t.reg++; t.pc++;
+    text = `暫存值加 1，變成 ${t.reg}；counter 還沒改變。`;
+  } else if (op === 'STORE') {
+    const stale = t.seen !== s.version; // LOAD 之後有人寫過 counter
+    s.counter = t.reg; s.version++; t.pc++;
+    text = `把 ${t.reg} 寫回 counter。`;
+    if (stale) {
+      s.lost++; kind = 'lost';
+      text += 'Lost Update：它讀到的是舊值，蓋掉了其他 Thread 的更新。';
+    }
+  } else if (op === 'UNLOCK') {
+    t.pc++;
+    if (s.waiting.length) {
+      const n = s.waiting.shift();
+      s.owner = n; s.threads[n].blocked = false; s.threads[n].pc++;
+      text = `釋放 Mutex，交給等待中的 ${s.threads[n].name}。`;
+    } else {
+      s.owner = null;
+      text = '釋放 Mutex。';
+    }
+  }
+  s.log.push({ thread: i, op, text, kind });
+  return s;
+}
+
+// 自動排程：interleave = 輪流各走一步；serial = 一個做完再換下一個
+function pickNext(s, plan, last) {
+  const n = s.threads.length;
+  const able = s.threads.map((_, i) => i).filter(i => canStep(s, i));
+  if (!able.length) return -1;
+  if (plan === 'random') return able[Math.floor(Math.random() * able.length)];
+  if (plan === 'serial') return able[0];
+  for (let k = 1; k <= n; k++) if (canStep(s, (last + k) % n)) return (last + k) % n;
+  return -1;
+}
+</script>
+<script>
+// 程序同步畫面控制
+const PLAN_NAMES = { interleave: '輪流各走一步', serial: '依序執行', random: '隨機交錯', manual: '手動' };
+let mode = 'none', state, history = [], timer = null, plan = 'manual', recorded = false;
+const names = list => list.map(i => state.threads[i].name).join(' → ');
+
+function stop() { clearInterval(timer); timer = null; }
+
+function restart() {
+  stop();
+  let initial;
+  try { initial = readInt($('#initial'), 'counter 初值', 0, 99); }
+  catch (e) { $('#error').textContent = e.message; return false; }
+  $('#error').textContent = '';
+  state = createState(mode, Number($('#count').value), initial);
+  history = []; plan = 'manual'; recorded = false;
+  draw();
+  return true;
+}
+
+function advance(i) {
+  history.push(state);
+  state = step(state, i);
+  draw();
+  if (isFinished(state)) {
+    stop();
+    if (!recorded) { record(); recorded = true; }
+  }
+}
+
+function record() {
+  const right = state.initial + state.threads.length;
+  const tr = $('#results').insertRow(0);
+  [mode === 'mutex' ? 'Mutex' : '無鎖', PLAN_NAMES[plan], state.counter, right, `${right - state.counter} 次`]
+    .forEach(v => { tr.insertCell().textContent = v; });
+  if (state.counter !== right) tr.className = 'fail';
+  while ($('#results').rows.length > 8) $('#results').deleteRow(8);
+  $('#noresults').hidden = true;
+}
+
+function draw() {
+  const right = state.initial + state.threads.length, last = state.log[state.log.length - 1];
+  const finished = isFinished(state);
+  pressOnly(document.querySelectorAll('[data-mode]'), $(`[data-mode=${mode}]`));
+  $('#counter').textContent = state.counter;
+  $('#expected').textContent = right;
+  $('#undo').disabled = !history.length;
+  $('#lockbox').hidden = mode !== 'mutex';
+  $('#owner').textContent = state.owner === null ? '沒有人持有' : `${state.threads[state.owner].name} 持有`;
+  $('#waiting').textContent = names(state.waiting) || '空';
+
+  let say = last ? `${state.threads[last.thread].name} ${last.op}：${last.text}` : '選一個 Thread，按下按鈕執行它的下一個指令。';
+  if (finished) say += state.counter === right ? ` 全部完成，counter = ${state.counter}，結果正確。` : ` 全部完成，counter = ${state.counter}，但應該是 ${right}。`;
+  $('#say').textContent = say;
+  $('#say').classList.toggle('bad', Boolean(last && last.kind === 'lost') || (finished && state.counter !== right));
+
+  // 重畫後把鍵盤焦點還給同一個 Thread 的按鈕
+  const focused = document.activeElement && document.activeElement.dataset.step;
+  $('#threads').innerHTML = state.threads.map((t, i) => {
+    const op = nextOp(state, i);
+    const status = t.blocked ? '等待 Mutex' : !op ? '完成' : state.owner === i ? '持有 Mutex' : '可執行';
+    return `<div class="thread ${state.owner === i ? 'owner' : ''} ${t.blocked ? 'blocked' : ''}">
+      <h3>${t.name}<span>${status}</span></h3>
+      <ol>${PROGRAMS[mode].map((o, k) => `<li class="${k < t.pc ? 'done' : k === t.pc ? 'next' : ''}">${o}</li>`).join('')}</ol>
+      <p class="reg">暫存值：${t.reg === null ? '—' : t.reg}</p>
+      <button type="button" data-step="${i}" ${canStep(state, i) ? '' : 'disabled'}>${op ? `執行 ${op}` : '已完成'}</button></div>`;
+  }).join('');
+  if (focused !== undefined && focused !== null) { const b = $(`[data-step="${focused}"]`); if (b) b.focus(); }
+
+  $('#log').innerHTML = state.log.map(l => `<li class="${l.kind}"><b>${state.threads[l.thread].name} ${l.op}</b> ${l.text}</li>`).join('') || '<li>尚未執行任何指令</li>';
+  $('#log').scrollTop = $('#log').scrollHeight;
+}
+
+$('#threads').addEventListener('click', e => {
+  if (e.target.dataset.step === undefined) return;
+  stop(); plan = 'manual'; advance(Number(e.target.dataset.step));
+});
+document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => {
+  const old = mode; mode = b.dataset.mode;
+  if (!restart()) mode = old;
+}));
+document.querySelectorAll('[data-plan]').forEach(b => b.addEventListener('click', () => {
+  if (!restart()) return;
+  plan = b.dataset.plan;
+  let last = -1;
+  const tick = () => { last = pickNext(state, plan, last); if (last === -1) stop(); else advance(last); };
+  timer = setInterval(tick, 700);
+  tick();
+}));
+$('#undo').addEventListener('click', () => { stop(); plan = 'manual'; recorded = false; state = history.pop(); draw(); });
+$('#reset').addEventListener('click', restart);
+$('#count').addEventListener('change', restart);
+$('#initial').addEventListener('input', restart);
+restart();
+</script>
+</body>
+</html>
