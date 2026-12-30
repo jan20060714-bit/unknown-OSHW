@@ -1,6 +1,6 @@
 # Operating System Lab｜作業系統互動模擬器
 
-**線上成果（GitHub Pages）：** 【待填：https://你的帳號.github.io/OS-Simulator-Project/】
+**線上成果（GitHub Pages）：** https://jan20060714-bit.github.io/unknown-OSHW/
 
 三個可以在瀏覽器操作的作業系統模擬器：CPU 排程、程序同步、頁面置換。使用 HTML、CSS 與 JavaScript 製作，沒有使用外部套件，下載後直接開啟 `index.html` 也能執行。
 
