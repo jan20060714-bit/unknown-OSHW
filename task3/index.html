@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>頁面置換｜Operating System Lab</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="top"><a href="../index.html">← 返回首頁</a></header>
+<main>
+  <h1>Page Replacement <span class="sub">頁面置換</span></h1>
+  <p class="lead">記憶體的 Frame 有限，放不下時要換出哪一頁？輸入存取序列，逐步看每個決定的理由。</p>
+  <section class="panel">
+    <div class="row">
+      <div class="field" style="flex:1 1 320px"><label for="refs">Reference String（用空白或逗號分隔）</label><input id="refs" style="width:100%;font-family:var(--mono)" inputmode="numeric"></div>
+      <div class="field" style="margin:0"><label for="frames">Frame 數量</label><input type="number" id="frames" min="1" max="8" value="3"></div>
+    </div>
+    <div class="row">
+      <label>範例 <select id="preset"><option value="0">Belady 序列</option><option value="1">課本常見序列</option><option value="2">重複使用同一頁（LRU 較佳）</option></select></label>
+      <button type="button" id="random">隨機產生</button>
+    </div>
+    <p class="error" id="error" role="alert"></p>
+  </section>
+  <section class="panel">
+    <div class="row">
+      <button type="button" data-algo="FIFO">FIFO</button>
+      <button type="button" data-algo="LRU">LRU</button>
+      <button type="button" data-algo="CLOCK">Clock</button>
+    </div>
+    <p class="say" id="say" aria-live="polite"></p>
+    <dl class="nums"><div><dt>Page Hit</dt><dd id="hits"></dd></div><div><dt>Page Fault</dt><dd id="faults"></dd></div><div><dt>Fault Rate</dt><dd id="rate"></dd></div></dl>
+    <div class="scroll" id="gscroll"><table class="grid" id="grid"></table></div>
+    <p class="hint" id="legend"></p>
+    <div id="player" style="margin-top:14px"></div>
+  </section>
+  <section class="panel">
+    <h2>不同 Frame 數量的 Page Fault 次數</h2>
+    <div class="scroll"><table class="data" id="compare"></table></div>
+    <p class="hint" id="insight"></p>
+  </section>
+</main>
+<script src="../assets/common.js"></script>
+<script src="paging.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
