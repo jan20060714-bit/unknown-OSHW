@@ -4,7 +4,127 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>頁面置換｜Operating System Lab</title>
-<link rel="stylesheet" href="../assets/style.css">
+<style>
+:root {
+  --bg: #f2f5f1; --panel: #fff; --ink: #18231e; --muted: #55635b; --line: #cfd8d0;
+  --accent: #0b5d4b; --soft: #e1ece5; --now: #f2b632; --bad: #b3261e; --bad-soft: #fbe6e3;
+  --mono: Consolas, "SF Mono", Menlo, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 16px/1.6 "Segoe UI", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; }
+main, .top { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+main { padding-bottom: 64px; }
+.top { padding-top: 18px; display: flex; flex-wrap: wrap; gap: 4px 20px; }
+a { color: var(--accent); }
+h1 { font-size: clamp(1.8rem, 4vw, 2.5rem); line-height: 1.2; margin: 24px 0 6px; }
+h2 { font-size: 1.15rem; margin: 0 0 12px; }
+.lead { color: var(--muted); margin: 0 0 24px; max-width: 44em; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 20px; margin-bottom: 18px; min-width: 0; }
+.cols { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 18px; align-items: start; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.row + .row, .row + .field, .field + .row, .field + .field { margin-top: 12px; }
+.scroll { overflow-x: auto; }
+.hint { color: var(--muted); font-size: .9rem; margin: 10px 0 0; }
+.error { color: var(--bad); font-weight: 600; margin: 10px 0 0; }
+.error:empty { display: none; }
+
+button, .btn { font: inherit; font-size: .95rem; min-height: 40px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--panel); color: var(--ink); cursor: pointer; white-space: nowrap; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .45; cursor: not-allowed; }
+button.primary, .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: #fff; }
+:focus-visible { outline: 3px solid var(--now); outline-offset: 2px; }
+input, select { font: inherit; min-height: 40px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); }
+input[type=number] { width: 76px; font-family: var(--mono); }
+input[type=range] { padding: 0; accent-color: var(--accent); }
+.field label { display: block; font-weight: 600; margin-bottom: 4px; }
+
+table { border-collapse: collapse; }
+table.data { width: 100%; font-variant-numeric: tabular-nums; }
+.data th, .data td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+.data th { color: var(--muted); font-size: .88rem; font-weight: 600; }
+.data .on { background: var(--soft); font-weight: 700; }
+.data .fail { background: var(--bad-soft); color: var(--bad); }
+
+/* 播放控制列 */
+.player { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.player input[type=range].seek { flex: 1 1 160px; min-width: 120px; }
+.player .pos { font-family: var(--mono); min-width: 5.5em; }
+.say { background: var(--soft); border-radius: 6px; padding: 10px 14px; margin: 14px 0; min-height: 3.1em; }
+.say.bad { background: var(--bad-soft); color: var(--bad); }
+.nums { display: flex; flex-wrap: wrap; gap: 8px 32px; margin: 0 0 14px; }
+.nums div { display: flex; flex-direction: column-reverse; }
+.nums dt { color: var(--muted); font-size: .88rem; }
+.nums dd { margin: 0; font: 700 1.7rem/1.2 var(--mono); }
+
+/* 首頁 */
+.labs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.lab { display: flex; flex-direction: column; margin: 0; }
+.lab h2 { font-size: 1.35rem; margin: 14px 0 0; }
+.lab .zh { color: var(--muted); margin: 0 0 8px; }
+.lab p { margin: 0 0 16px; }
+.lab .btn { margin-top: auto; text-align: center; text-decoration: none; display: block; }
+.lab svg { width: 100%; height: auto; display: block; background: var(--bg); border-radius: 6px; }
+
+/* 任務 1 */
+.procs input { width: 72px; }
+.procs td, .procs th { padding: 4px 6px; }
+.procs button { min-width: 40px; padding: 6px; }
+.chip { display: inline-block; min-width: 44px; text-align: center; color: #fff; border-radius: 5px; padding: 3px 9px; font: 600 .95rem var(--mono); }
+.stage { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 14px; }
+.box { border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px; min-height: 92px; }
+.box h3 { margin: 0 0 8px; font-size: .9rem; color: var(--muted); }
+.queue { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.gantt { position: relative; height: 84px; margin: 8px 12px 0; }
+.gantt .seg { position: absolute; top: 14px; height: 40px; color: #fff; font: 600 .9rem/40px var(--mono); text-align: center; overflow: hidden; border-right: 2px solid #fff; }
+.gantt .seg.idle { background: repeating-linear-gradient(45deg, #dfe6e0 0 6px, #f2f5f1 6px 12px); color: var(--muted); }
+.gantt .later { opacity: .22; }
+.gantt .mark { position: absolute; top: 58px; transform: translateX(-50%); font: .8rem var(--mono); color: var(--muted); }
+.gantt .now { position: absolute; top: 4px; height: 56px; width: 4px; margin-left: -2px; background: var(--now); border-radius: 2px; transition: left .2s; }
+.bar { display: inline-block; height: 12px; background: var(--accent); border-radius: 2px; vertical-align: middle; }
+
+/* 任務 2 */
+.counter { display: flex; flex-wrap: wrap; gap: 14px 40px; align-items: center; }
+.counter .value { font: 700 3.4rem/1 var(--mono); }
+.threads { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-top: 16px; }
+.thread { border: 2px solid var(--line); border-radius: 8px; padding: 14px; }
+.thread.owner { border-color: var(--now); background: #fffaeb; }
+.thread.blocked { border-style: dashed; background: var(--bg); }
+.thread h3 { margin: 0; display: flex; justify-content: space-between; font-size: 1.05rem; }
+.thread h3 span { font-size: .85rem; font-weight: 400; color: var(--muted); }
+.thread ol { list-style: none; margin: 10px 0; padding: 0; font: .95rem var(--mono); }
+.thread li { padding: 3px 8px; border-left: 4px solid transparent; }
+.thread li.done { color: var(--muted); text-decoration: line-through; }
+.thread li.next { border-color: var(--accent); background: var(--soft); font-weight: 700; }
+.thread .reg { font-family: var(--mono); margin: 0 0 10px; }
+.thread button { width: 100%; }
+.log { max-height: 280px; overflow-y: auto; margin: 0; padding-left: 2.4em; }
+.log .lost { color: var(--bad); font-weight: 600; }
+.log .wait { color: #7a5200; }
+
+/* 任務 3 */
+.grid td, .grid th { min-width: 58px; height: 40px; text-align: center; border: 1px solid var(--line); font-family: var(--mono); padding: 2px 6px; }
+.grid th:first-child { position: sticky; left: 0; background: var(--panel); white-space: nowrap; font: 600 .88rem "Segoe UI", "Microsoft JhengHei", sans-serif; z-index: 1; }
+.grid .cur { background: #fff3cf; }
+.grid .put { background: var(--accent); color: #fff; font-weight: 700; }
+.grid .got { box-shadow: inset 0 0 0 3px var(--accent); font-weight: 700; }
+.grid .miss { color: var(--bad); font-weight: 700; }
+.grid sup { font-size: .65rem; margin-left: 2px; }
+
+@media (max-width: 860px) {
+  .cols, .labs { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 520px) {
+  .stage { grid-template-columns: minmax(0, 1fr); }
+  .panel { padding: 14px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+[hidden] { display: none !important; }
+h1 .sub { font-size: .6em; font-weight: 400; color: var(--muted); white-space: nowrap; }
+.scroll + .row { margin-top: 12px; }
+</style>
 </head>
 <body>
 <header class="top"><a href="../index.html">← 返回首頁</a></header>
@@ -40,8 +160,218 @@
     <p class="hint" id="insight"></p>
   </section>
 </main>
-<script src="../assets/common.js"></script>
-<script src="paging.js"></script>
-<script src="app.js"></script>
+<script>
+// 三個任務共用的小工具
+const $ = selector => document.querySelector(selector);
+
+// 讀取整數輸入；不合法時丟出可以直接顯示的訊息
+function readInt(input, name, min, max) {
+  const n = Number(input.value);
+  if (input.value.trim() === '' || !Number.isInteger(n) || n < min || n > max) {
+    throw new Error(`${name} 必須是 ${min} 到 ${max} 的整數。`);
+  }
+  return n;
+}
+
+// 播放控制列：位置從 min 到 max，每次改變時呼叫 onChange(位置)
+function createPlayer(root, unit, onChange) {
+  root.className = 'player';
+  root.innerHTML = `
+    <button type="button" data-do="first" aria-label="回到開頭">⏮</button>
+    <button type="button" data-do="back">上一步</button>
+    <button type="button" data-do="play" class="primary">播放</button>
+    <button type="button" data-do="next">下一步</button>
+    <button type="button" data-do="last" aria-label="跳到結尾">⏭</button>
+    <input type="range" class="seek" aria-label="播放位置">
+    <span class="pos"></span>
+    <select aria-label="播放速度">
+      <option value="1200">慢速</option><option value="600" selected>中速</option><option value="200">快速</option>
+    </select>`;
+  const seek = root.querySelector('.seek'), speed = root.querySelector('select');
+  const button = name => root.querySelector(`[data-do=${name}]`);
+  let min = 0, max = 0, pos = 0, timer = null;
+
+  function stop() { clearInterval(timer); timer = null; button('play').textContent = '播放'; }
+  function go(n) {
+    pos = Math.max(min, Math.min(max, n));
+    seek.value = pos;
+    root.querySelector('.pos').textContent = `${unit} ${pos}/${max}`;
+    button('first').disabled = button('back').disabled = pos === min;
+    button('last').disabled = button('next').disabled = pos === max;
+    if (pos === max) stop();
+    onChange(pos);
+  }
+  function play() {
+    if (pos === max) go(min);
+    button('play').textContent = '暫停';
+    timer = setInterval(() => go(pos + 1), Number(speed.value));
+  }
+  root.addEventListener('click', e => {
+    const action = e.target.dataset.do;
+    if (!action) return;
+    const wasPlaying = timer !== null;
+    stop();
+    if (action === 'play' && !wasPlaying) play();
+    if (action === 'first') go(min);
+    if (action === 'back') go(pos - 1);
+    if (action === 'next') go(pos + 1);
+    if (action === 'last') go(max);
+  });
+  seek.addEventListener('input', () => { stop(); go(Number(seek.value)); });
+  speed.addEventListener('change', () => { if (timer) { stop(); play(); } });
+  return {
+    // 換了新的模擬結果；預設停在結尾，直接看到完整結果
+    load(newMin, newMax) { stop(); min = newMin; max = newMax; seek.min = min; seek.max = max; go(max); }
+  };
+}
+
+// 一組互斥按鈕（例如演算法切換）
+function pressOnly(buttons, active) {
+  buttons.forEach(b => b.setAttribute('aria-pressed', String(b === active)));
+}
+</script>
+<script>
+// 頁面置換核心邏輯（不含畫面）。algo: 'FIFO' | 'LRU' | 'CLOCK'
+function replacePages(refs, frameCount, algo) {
+  const frames = Array(frameCount).fill(null); // 每格：{ page, loaded, used, bit }
+  const steps = [];
+  let hand = 0, hits = 0, faults = 0; // hand 只有 Clock 使用
+
+  refs.forEach((page, time) => {
+    let slot = frames.findIndex(f => f && f.page === page);
+    const hit = slot !== -1;
+    let victim = null, reason;
+
+    if (hit) {
+      hits++;
+      frames[slot].used = time;
+      frames[slot].bit = 1;
+      reason = `頁面 ${page} 已在 Frame ${slot}，Page Hit。`;
+      if (algo === 'FIFO') reason += 'FIFO 不會因為 Hit 改變淘汰順序。';
+      if (algo === 'LRU') reason += '它變成最近使用的頁面。';
+      if (algo === 'CLOCK') reason += 'Reference bit 設為 1。';
+    } else {
+      faults++;
+      slot = frames.indexOf(null);
+      if (slot !== -1) {
+        reason = `頁面 ${page} 不在記憶體，放入空的 Frame ${slot}。`;
+      } else {
+        let why;
+        if (algo === 'CLOCK') {
+          const spared = [];
+          while (frames[hand].bit) {
+            frames[hand].bit = 0;
+            spared.push(frames[hand].page);
+            hand = (hand + 1) % frameCount;
+          }
+          slot = hand;
+          why = (spared.length ? `指標給了頁面 ${spared.join('、')} 第二次機會，` : '') +
+                `頁面 ${frames[slot].page} 的 Reference bit 是 0`;
+        } else {
+          const key = algo === 'FIFO' ? 'loaded' : 'used';
+          slot = frames.reduce((best, f, i) => (f[key] < frames[best][key] ? i : best), 0);
+          why = algo === 'FIFO'
+            ? `頁面 ${frames[slot].page} 最早載入（第 ${frames[slot].loaded + 1} 次存取）`
+            : `頁面 ${frames[slot].page} 最久沒被使用（上次是第 ${frames[slot].used + 1} 次存取）`;
+        }
+        victim = frames[slot].page;
+        reason = `頁面 ${page} 不在記憶體。${why}，因此被換出。`;
+      }
+      frames[slot] = { page, loaded: time, used: time, bit: 1 };
+      if (algo === 'CLOCK') hand = (slot + 1) % frameCount;
+    }
+    steps.push({ page, hit, slot, victim, reason, hand,
+                 frames: frames.map(f => f && f.page), bits: frames.map(f => (f ? f.bit : null)) });
+  });
+  return { steps, hits, faults };
+}
+</script>
+<script>
+// 頁面置換畫面控制
+const PRESETS = [
+  ['1 2 3 4 1 2 5 1 2 3 4 5', 3],
+  ['7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1', 3],
+  ['1 2 3 1 4 1 5 1 2 1', 3]
+];
+const ALGOS = ['FIFO', 'LRU', 'CLOCK'];
+const label = a => (a === 'CLOCK' ? 'Clock' : a);
+let algo = 'FIFO', result = null, refs = [];
+const player = createPlayer($('#player'), '第', draw);
+
+function readRefs() {
+  const parts = $('#refs').value.split(/[\s,，、]+/).filter(Boolean);
+  if (!parts.length) throw new Error('請輸入至少一個頁面編號。');
+  if (parts.length > 40) throw new Error('Reference String 最多 40 個頁面。');
+  const wrong = parts.find(p => !/^\d{1,3}$/.test(p));
+  if (wrong) throw new Error('頁面編號只能是 0 到 999 的整數，請用空白或逗號分隔。');
+  return parts.map(Number);
+}
+
+function update() {
+  let count;
+  try { count = readInt($('#frames'), 'Frame 數量', 1, 8); refs = readRefs(); }
+  catch (e) { $('#error').textContent = `${e.message}修正後才會更新結果。`; return; }
+  $('#error').textContent = '';
+  result = replacePages(refs, count, algo);
+  pressOnly(document.querySelectorAll('[data-algo]'), $(`[data-algo=${algo}]`));
+  $('#legend').textContent = '深綠底＝剛載入的頁面，綠框＝命中的頁面。' + (algo === 'CLOCK' ? '右上角小字是 Reference bit，▸ 是指標下次開始檢查的位置。' : '');
+  compare(count);
+  player.load(1, refs.length);
+}
+
+// 畫出第 n 次存取後的狀態（之後的欄位先不顯示）
+function draw(n) {
+  const cur = result.steps[n - 1], shown = result.steps.slice(0, n);
+  const hits = shown.filter(s => s.hit).length;
+  $('#say').textContent = `第 ${n} 次存取：${cur.reason}`;
+  $('#hits').textContent = hits;
+  $('#faults').textContent = n - hits;
+  $('#rate').textContent = `${((n - hits) / n * 100).toFixed(1)}%`;
+
+  const cells = fn => result.steps.map((s, i) => fn(s, i, i === n - 1 ? 'cur' : '')).join('');
+  let html = `<tr><th>存取頁面</th>${cells((s, i, c) => `<th class="${c}">${s.page}</th>`)}</tr>`;
+  for (let f = 0; f < cur.frames.length; f++) {
+    html += `<tr><th>Frame ${f}</th>${cells((s, i, c) => {
+      if (i >= n) return '<td></td>';
+      const cls = s.slot === f ? (s.hit ? 'got' : 'put') : '';
+      const value = s.frames[f] === null ? '' : s.frames[f];
+      const extra = algo === 'CLOCK' && value !== '' ? `<sup>${s.bits[f]}</sup>` : '';
+      return `<td class="${c} ${cls}">${algo === 'CLOCK' && s.hand === f ? '▸' : ''}${value}${extra}</td>`;
+    })}</tr>`;
+  }
+  html += `<tr><th>結果</th>${cells((s, i, c) => i >= n ? '<td></td>' : `<td class="${c} ${s.hit ? '' : 'miss'}">${s.hit ? 'Hit' : 'Fault'}</td>`)}</tr>`;
+  html += `<tr><th>換出</th>${cells((s, i, c) => `<td class="${c}">${i < n && s.victim !== null ? s.victim : ''}</td>`)}</tr>`;
+  $('#grid').innerHTML = html;
+  const box = $('#gscroll'), now = $('#grid .cur');
+  if (box.scrollWidth > box.clientWidth) box.scrollLeft = now.offsetLeft - box.clientWidth / 2;
+}
+
+// 比較 1～8 個 Frame，並找出 Belady 異常（Frame 變多，Fault 反而增加）
+function compare(count) {
+  const sizes = [1, 2, 3, 4, 5, 6, 7, 8];
+  const table = ALGOS.map(a => sizes.map(n => replacePages(refs, n, a).faults));
+  $('#compare').innerHTML = `<thead><tr><th>Frame 數</th>${sizes.map(n => `<th class="${n === count ? 'on' : ''}">${n}</th>`).join('')}</tr></thead><tbody>` +
+    ALGOS.map((a, r) => `<tr><td>${label(a)}</td>${table[r].map((v, i) =>
+      `<td class="${i && v > table[r][i - 1] ? 'fail' : sizes[i] === count ? 'on' : ''}">${v}</td>`).join('')}</tr>`).join('') + '</tbody>';
+  const [fifo, lru] = [table[0][count - 1], table[1][count - 1]];
+  let text = fifo === lru ? `${count} 個 Frame 時，FIFO 與 LRU 都是 ${fifo} 次 Fault。`
+    : `${count} 個 Frame 時，${fifo < lru ? 'FIFO' : 'LRU'} 比較好，少 ${Math.abs(fifo - lru)} 次 Fault。`;
+  ALGOS.forEach((a, r) => {
+    const i = table[r].findIndex((v, k) => k && v > table[r][k - 1]);
+    if (i > 0) text += ` Belady 異常：${label(a)} 從 ${i} 個 Frame 增加到 ${i + 1} 個，Fault 反而從 ${table[r][i - 1]} 次變成 ${table[r][i]} 次。`;
+  });
+  $('#insight').textContent = text;
+}
+
+function load([text, count]) { $('#refs').value = text; $('#frames').value = count; update(); }
+$('#refs').addEventListener('input', update);
+$('#frames').addEventListener('input', update);
+$('#preset').addEventListener('change', e => load(PRESETS[e.target.value]));
+$('#random').addEventListener('click', () => {
+  $('#refs').value = Array.from({ length: 14 }, () => Math.floor(Math.random() * 7)).join(' '); update();
+});
+document.querySelectorAll('[data-algo]').forEach(b => b.addEventListener('click', () => { algo = b.dataset.algo; update(); }));
+load(PRESETS[0]);
+</script>
 </body>
 </html>
