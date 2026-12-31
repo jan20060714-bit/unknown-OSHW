@@ -54,7 +54,7 @@
 
 | 模式 | 執行順序 | 預期 | 實際 |
 |---|---|---|---|
-| 無鎖 | T1 LOAD → T2 LOAD → T1 ADD → T1 STORE → T2 ADD → T2 STORE | 1 | 1 |
+| 無鎖 | T1 LOAD → T2 LOAD → T1 ADD → T1 STORE → T2 ADD → T2 STORE (lost update) | 1 | 1 |
 | 無鎖 | T1 全部完成後才執行 T2 | 2 | 2 |
 | Mutex | 輪流各走一步 | 2 | 2 |
 
